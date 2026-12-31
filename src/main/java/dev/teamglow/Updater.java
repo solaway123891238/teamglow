@@ -19,17 +19,15 @@ import java.util.zip.ZipFile;
 import net.fabricmc.loader.api.FabricLoader;
 
 /**
- * Downloads newer releases from the GitHub repo and installs them when the game closes.
+ * Checks the GitHub repo for newer releases. Update installs one when the game closes.
  * The release tag is the version (v1.2.3) and the asset is a jar whose name starts with the mod id.
  */
 public final class Updater {
    private static final String ID = "teamglow";
    private static final Properties BUILD = new Properties();
    private static final Path CONFIG = FabricLoader.getInstance().getConfigDir();
-   private static final Path REPO_FILE = CONFIG.resolve(ID + "-repo.txt");
-   private static final Path OFF_FILE = CONFIG.resolve(ID + "-autoupdate-off");
    private static volatile String status = "Not checked yet";
-   private static volatile boolean busy, installQueued;
+   private static volatile boolean busy, installQueued, available;
 
    static {
       try (InputStream in = Updater.class.getResourceAsStream("/" + ID + "-update.properties")) {
@@ -46,61 +44,36 @@ public final class Updater {
       return status;
    }
 
-   /** The repo typed in the menu, or else the one this jar was built from. */
-   public static String repo() {
-      try {
-         if (Files.exists(REPO_FILE)) return Files.readString(REPO_FILE).trim();
-      } catch (Exception e) {
-         return "";
-      }
-      return BUILD.getProperty("repo", "");
+   public static String version() {
+      return BUILD.getProperty("version", "unknown");
    }
 
-   public static boolean auto() {
-      return !Files.exists(OFF_FILE);
+   public static boolean available() {
+      return available;
    }
 
-   public static void setAuto(boolean on) {
-      try {
-         if (on) Files.deleteIfExists(OFF_FILE);
-         else Files.writeString(OFF_FILE, "");
-      } catch (Exception e) {
-         status = "Could not save the setting";
-      }
-   }
-
-   /** Called once at startup. */
+   /** Called once at startup. Only checks, nothing is downloaded. */
    public static void start() {
-      if (auto() && !repo().isEmpty()) run(repo());
+      run(false);
    }
 
-   public static void check(String input) {
-      String repo = input.trim().replace("https://github.com/", "");
-      if (!valid(repo)) {
-         status = "Use the form owner/repo";
+   /** The Update button: installs a found update, otherwise checks again. */
+   public static void press() {
+      run(available);
+   }
+
+   private static synchronized void run(boolean install) {
+      if (busy || installQueued) return;
+      String repo = BUILD.getProperty("repo", "");
+      if (!repo.matches("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")) {
+         status = "This build has no update source";
          return;
       }
-      try {
-         Files.writeString(REPO_FILE, repo);
-      } catch (Exception e) {
-         status = "Could not save the repo name";
-         return;
-      }
-      run(repo);
-   }
-
-   private static boolean valid(String repo) {
-      return repo.matches("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+");
-   }
-
-   private static synchronized void run(String repo) {
-      if (busy || !valid(repo)) return;
-      if (installQueued) return;
       busy = true;
       status = "Checking...";
       Thread thread = new Thread(() -> {
          try {
-            update(repo);
+            update(repo, install);
          } catch (Exception e) {
             status = "Update failed: " + e.getMessage();
          } finally {
@@ -115,7 +88,7 @@ public final class Updater {
       return HttpRequest.newBuilder(URI.create(url)).header("User-Agent", ID).timeout(Duration.ofSeconds(60)).build();
    }
 
-   private static void update(String repo) throws Exception {
+   private static void update(String repo, boolean install) throws Exception {
       HttpClient http = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL)
          .connectTimeout(Duration.ofSeconds(10)).build();
       HttpResponse<String> response = http.send(get("https://api.github.com/repos/" + repo + "/releases/latest"),
@@ -127,8 +100,13 @@ public final class Updater {
       JsonObject release = JsonParser.parseString(response.body()).getAsJsonObject();
       String version = release.get("tag_name").getAsString().replaceFirst("^v", "");
       String current = BUILD.getProperty("version", "0");
-      if (!newer(version, current)) {
-         status = "Up to date (" + current + ")";
+      available = newer(version, current);
+      if (!available) {
+         status = "Up to date";
+         return;
+      }
+      if (!install) {
+         status = "Update needed: " + version;
          return;
       }
       JsonObject asset = null;
@@ -186,6 +164,7 @@ public final class Updater {
          }
       }));
       installQueued = true;
+      available = false;
       status = version + " downloaded. It installs when you close the game.";
    }
 

@@ -31,9 +31,8 @@ public class GlowScreen extends Screen {
       h = Math.min(300, height - 16);
       left = (width - w) / 2;
       top = (height - h) / 2;
-      if (tab == 1) return;
-      if (tab == 2 && typed.isEmpty()) typed = Updater.repo();
-      EditBox box = new EditBox(font, left + 12, top + 58, w - 92, 20, Component.literal(tab == 0 ? "Player name" : "owner/repo"));
+      if (tab != 0) return;
+      EditBox box = new EditBox(font, left + 12, top + 58, w - 92, 20, Component.literal("Player name"));
       box.setMaxLength(100);
       box.setValue(typed);
       box.setResponder(text -> typed = text);
@@ -80,7 +79,8 @@ public class GlowScreen extends Screen {
    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
       ui.begin(g, font, mouseX, mouseY);
       ui.round(left, top, w, h, Ui.BG);
-      ui.text("TeamGlow", left + 12, top + 12, Ui.TEXT);
+      ui.text("TEAMGLOW", left + 12, top + 12, Ui.TEXT);
+      ui.divider(left + 12, top + 27, w - 24);
       ui.button(left + w - 30, top + 6, 22, "x", false, this::onClose);
       int tabWidth = (w - 24) / TABS.length;
       for (int i = 0; i < TABS.length; i++) {
@@ -122,10 +122,9 @@ public class GlowScreen extends Screen {
          ui.toggle(left + w - 40, top + 88, TeamGlow.showName, () -> TeamGlow.showName = !TeamGlow.showName);
          ui.button(left + 12, top + 112, w - 24, "Clear all glows", false, TeamGlow.GLOWING::clear);
       } else {
-         ui.button(left + w - 74, top + 58, 62, "Check", true, () -> Updater.check(typed));
-         ui.text(font.plainSubstrByWidth(Updater.status(), w - 28), left + 14, top + 88, Ui.DIM);
-         ui.text("Auto update on startup", left + 14, top + 112, Ui.TEXT);
-         ui.toggle(left + w - 40, top + 110, Updater.auto(), () -> Updater.setAuto(!Updater.auto()));
+         ui.text("Version " + Updater.version(), left + 14, top + 64, Ui.TEXT);
+         ui.text(font.plainSubstrByWidth(Updater.status(), w - 28), left + 14, top + 80, Ui.DIM);
+         ui.button(left + 12, top + 98, w - 24, "Update", Updater.available(), Updater::press);
       }
       super.extractRenderState(g, mouseX, mouseY, delta);
    }

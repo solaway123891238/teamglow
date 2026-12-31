@@ -8,8 +8,9 @@ import net.minecraft.network.chat.Component;
 
 /** Rounded, flat widgets drawn by hand. Click areas are rebuilt every frame. */
 final class Ui {
-   static final int BG = 0xF213151D, CARD = 0xFF1F2231, HOVER = 0xFF2A2E42;
-   static final int ACCENT = 0xFF8B7CFF, ON = 0xFF45D6A0, OFF = 0xFF454A60, TEXT = 0xFFF2F3F8, DIM = 0xFF8E93AA;
+   static final int BG = 0xD815171C, CARD = 0xC01B1C21, HOVER = 0xE0272A33;
+   static final int ACCENT = 0xFF4A6BC0, ON = 0xFF86A8F0, OFF = 0xFF454850, TEXT = 0xFFF0F1F5, DIM = 0xFF9A9DA8;
+   private static final int FRAME = 0xFF3A3D45, LINE = 0xFF2C2E35, BLUE = 0xFF38508C, PICKED = 0xC0223054;
 
    private record Hit(int x, int y, int w, int h, Runnable action) {}
    private final List<Hit> hits = new ArrayList<>();
@@ -25,12 +26,22 @@ final class Ui {
       my = mouseY;
    }
 
+   /** Flat square box; panels and cards get a thin border. */
    void round(int x, int y, int w, int h, int color) {
-      g.fill(x + 3, y, x + w - 3, y + h, color);
-      g.fill(x + 1, y + 1, x + 3, y + h - 1, color);
-      g.fill(x + w - 3, y + 1, x + w - 1, y + h - 1, color);
-      g.fill(x, y + 3, x + 1, y + h - 3, color);
-      g.fill(x + w - 1, y + 3, x + w, y + h - 3, color);
+      int edge = color == BG ? FRAME : color == CARD ? LINE : color == HOVER || color == ACCENT ? BLUE : 0;
+      g.fill(x, y, x + w, y + h, color == ACCENT ? PICKED : color);
+      if (edge != 0) border(x, y, w, h, edge);
+   }
+
+   private void border(int x, int y, int w, int h, int color) {
+      g.fill(x, y, x + w, y + 1, color);
+      g.fill(x, y + h - 1, x + w, y + h, color);
+      g.fill(x, y + 1, x + 1, y + h - 1, color);
+      g.fill(x + w - 1, y + 1, x + w, y + h - 1, color);
+   }
+
+   void divider(int x, int y, int w) {
+      g.fill(x, y, x + w, y + 1, LINE);
    }
 
    boolean over(int x, int y, int w, int h) {
@@ -46,15 +57,17 @@ final class Ui {
    }
 
    void button(int x, int y, int w, String label, boolean active, Runnable action) {
-      round(x, y, w, 20, active ? ACCENT : over(x, y, w, 20) ? HOVER : CARD);
-      g.centeredText(font, Component.literal(label), x + w / 2, y + 6, TEXT);
+      g.fill(x, y, x + w, y + 20, active ? PICKED : over(x, y, w, 20) ? HOVER : CARD);
+      border(x, y, w, 20, BLUE);
+      g.centeredText(font, Component.literal(label.toUpperCase(java.util.Locale.ROOT)), x + w / 2, y + 6, active ? ON : TEXT);
       click(x, y, w, 20, action);
    }
 
    void toggle(int x, int y, boolean on, Runnable action) {
-      round(x, y, 26, 12, on ? ON : OFF);
-      round(on ? x + 15 : x + 1, y + 1, 10, 10, TEXT);
-      click(x, y, 26, 12, action);
+      g.fill(x, y - 1, x + 26, y + 13, on ? PICKED : CARD);
+      border(x, y - 1, 26, 14, on ? BLUE : FRAME);
+      g.centeredText(font, Component.literal(on ? "ON" : "OFF"), x + 13, y + 2, on ? ON : DIM);
+      click(x, y - 1, 26, 14, action);
    }
 
    boolean press(double x, double y) {
