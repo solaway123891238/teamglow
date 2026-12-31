@@ -7,15 +7,15 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallba
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gizmos.GizmoStyle;
-import net.minecraft.gizmos.Gizmos;
-import net.minecraft.gizmos.TextGizmo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
@@ -98,7 +98,7 @@ public class TeamGlow implements ClientModInitializer {
 
         // Our own always-on-top drawing. It does not depend on the glow effect or
         // on the player model being drawn.
-        LevelRenderEvents.BEFORE_GIZMOS.register(context -> drawThroughWalls());
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("teamglow", "walls"), TeamGlow::drawThroughWalls);
 
         // "/team" is a vanilla command, so only "team glow" is intercepted.
         // Every other /team command still goes to the server.
@@ -158,23 +158,55 @@ public class TeamGlow implements ClientModInitializer {
                         })))));
     }
 
-    private static void drawThroughWalls() {
+    // Drawn on the HUD after the world, so blocks can never cover it.
+    private static void drawThroughWalls(GuiGraphicsExtractor g, DeltaTracker delta) {
         Minecraft client = Minecraft.getInstance();
-        if (client.level == null || GLOWING.isEmpty() || (!showBox && !showName)) return;
-        float partial = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        if (client.level == null || client.player == null || GLOWING.isEmpty() || (!showBox && !showName)) return;
+        float partial = delta.getGameTimeDeltaPartialTick(false);
+        Vec3 eye = client.player.getEyePosition(partial);
+        Vec3 look = Vec3.directionFromRotation(client.player.getViewXRot(partial), client.player.getViewYRot(partial));
+        CameraType view = client.options.getCameraType();
+        if (!view.isFirstPerson()) {
+            if (view.isMirrored()) look = look.scale(-1);
+            eye = eye.subtract(look.scale(4));
+        }
+        Vec3 right = look.cross(new Vec3(0, 1, 0)).normalize();
+        Vec3 up = right.cross(look);
+        double fov = client.options.fov().get();
+        if (client.player.isSprinting()) fov *= 1 + 0.15 * client.options.fovEffectScale().get();
+        double focal = g.guiHeight() / 2.0 / Math.tan(Math.toRadians(fov) / 2);
+
         for (Player other : client.level.players()) {
             Integer rgb = colorFor(other);
             if (other == client.player || rgb == null) continue;
             int argb = 0xFF000000 | rgb;
-            Vec3 now = other.getPosition(partial);
+            AABB box = other.getBoundingBox().move(other.getPosition(partial).subtract(other.position()));
+            double minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
+            boolean behind = false;
+            for (int i = 0; i < 8; i++) {
+                Vec3 p = new Vec3((i & 1) == 0 ? box.minX : box.maxX, (i & 2) == 0 ? box.minY : box.maxY,
+                    (i & 4) == 0 ? box.minZ : box.maxZ).subtract(eye);
+                double depth = p.dot(look);
+                if (depth < 0.1) {
+                    behind = true;
+                    break;
+                }
+                double sx = g.guiWidth() / 2.0 + p.dot(right) / depth * focal;
+                double sy = g.guiHeight() / 2.0 - p.dot(up) / depth * focal;
+                minX = Math.min(minX, sx);
+                maxX = Math.max(maxX, sx);
+                minY = Math.min(minY, sy);
+                maxY = Math.max(maxY, sy);
+            }
+            if (behind) continue;
+            int x1 = (int) minX, y1 = (int) minY, x2 = (int) maxX + 1, y2 = (int) maxY + 1;
             if (showBox) {
-                AABB box = other.getBoundingBox().move(now.subtract(other.position()));
-                Gizmos.cuboid(box, GizmoStyle.stroke(argb, 2.5f)).setAlwaysOnTop();
+                g.fill(x1, y1, x2, y1 + 1, argb);
+                g.fill(x1, y2 - 1, x2, y2, argb);
+                g.fill(x1, y1, x1 + 1, y2, argb);
+                g.fill(x2 - 1, y1, x2, y2, argb);
             }
-            if (showName) {
-                Gizmos.billboardText(other.getScoreboardName(), now.add(0, other.getBbHeight() + 0.7, 0),
-                    TextGizmo.Style.forColorAndCentered(argb)).setAlwaysOnTop();
-            }
+            if (showName) g.centeredText(client.font, Component.literal(other.getScoreboardName()), (x1 + x2) / 2, y1 - 11, argb);
         }
     }
 

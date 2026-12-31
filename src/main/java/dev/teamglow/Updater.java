@@ -44,6 +44,12 @@ public final class Updater {
       return status;
    }
 
+   private static volatile String notes = "";
+
+   public static String notes() {
+      return notes;
+   }
+
    public static String version() {
       return BUILD.getProperty("version", "unknown");
    }
@@ -100,6 +106,7 @@ public final class Updater {
       JsonObject release = JsonParser.parseString(response.body()).getAsJsonObject();
       String version = release.get("tag_name").getAsString().replaceFirst("^v", "");
       String current = BUILD.getProperty("version", "0");
+      notes = release.has("body") && !release.get("body").isJsonNull() ? release.get("body").getAsString() : "";
       available = newer(version, current);
       if (!available) {
          status = "Up to date";
