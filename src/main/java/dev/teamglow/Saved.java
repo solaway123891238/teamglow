@@ -8,7 +8,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 
 /** Remembers glowed players separately for each server. */
-final class Saved {
+public final class Saved {
    private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("teamglow-players.json");
    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
    /** lowercase name -> remembered color, including players switched off */
@@ -16,15 +16,35 @@ final class Saved {
    static String server;
    private static JsonObject all;
    private static JsonObject written;
+   private static boolean joined;
+   /** Teammates seen since joining, kept through transfers. lowercase -> name */
+   static final Map<String, String> TEAM = new LinkedHashMap<>();
+
+   /** The player is back at a menu, so the next world is a new join. */
+   public static void left() {
+      joined = false;
+      TEAM.clear();
+   }
 
    private Saved() {
    }
 
    /** Called every tick: switches lists when the server changes and saves any edit. */
    static void tick(Minecraft client) {
-      if (client.level != null) {
+      if (client.level != null && client.player != null && client.player.getTeam() != null) {
+         var members = client.player.getTeam().getPlayers();
+         // Huge teams are lobby nametag groups, not real teammates.
+         if (members.size() <= 32) {
+            for (String member : members) TEAM.put(member.toLowerCase(Locale.ROOT), member);
+         }
+      }
+      if (client.level != null && !joined) {
+         joined = true;
          String now = client.getCurrentServer() == null ? "singleplayer" : client.getCurrentServer().ip.toLowerCase(Locale.ROOT);
-         if (!now.equals(server)) load(now);
+         if (!now.equals(server)) {
+            TEAM.clear();
+            load(now);
+         }
       }
       if (server != null) save();
    }

@@ -7,7 +7,6 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.scores.PlayerTeam;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -52,12 +51,7 @@ public class GlowScreen extends Screen {
    private List<Map.Entry<String, String>> players() {
       Map<String, String> found = new LinkedHashMap<>();
       for (String key : Saved.COLORS.keySet()) found.put(key, TeamGlow.NAMES.getOrDefault(key, key));
-      if (minecraft.player != null) {
-         PlayerTeam team = minecraft.player.getTeam();
-         if (team != null) {
-            for (String name : team.getPlayers()) found.putIfAbsent(name.toLowerCase(Locale.ROOT), name);
-         }
-      }
+      Saved.TEAM.forEach(found::putIfAbsent);
       String search = typed.trim().toLowerCase(Locale.ROOT);
       List<Map.Entry<String, String>> out = new ArrayList<>(found.entrySet());
       out.removeIf(e -> !e.getKey().contains(search)
@@ -75,16 +69,6 @@ public class GlowScreen extends Screen {
       }
       BlockPos pos = TeamGlow.LAST_SEEN.get(key);
       return pos == null ? "not seen" : "last seen " + pos.getX() + " " + pos.getY() + " " + pos.getZ();
-   }
-
-   // Next color after the current one, wrapping around.
-   private void cycle(String key, String name) {
-      List<Integer> colors = new ArrayList<>(TeamGlow.COLORS.values());
-      Integer current = TeamGlow.GLOWING.getOrDefault(key, Saved.COLORS.get(key));
-      int next = colors.get((colors.indexOf(current) + 1) % colors.size());
-      TeamGlow.NAMES.put(key, name);
-      Saved.COLORS.put(key, next);
-      if (TeamGlow.GLOWING.containsKey(key)) TeamGlow.GLOWING.put(key, next);
    }
 
    private void toggle(String key, String name) {
@@ -150,7 +134,7 @@ public class GlowScreen extends Screen {
          ui.text(font.plainSubstrByWidth(status(key), w - 130), left + 44, y + 25, Ui.DIM);
          ui.toggle(left + w - 70, y + 16, on, () -> toggle(key, name));
          ui.button(left + w - 36, y + 12, 20, "x", false, () -> Saved.forget(key));
-         ui.click(left + 10, y + 10, 24, 24, () -> cycle(key, name));
+         ui.click(left + 10, y + 10, 24, 24, () -> minecraft.gui.setScreen(new ColorScreen(this, key, name)));
       }
       g.disableScissor();
       // Rows scrolled out of view must not take clicks.
