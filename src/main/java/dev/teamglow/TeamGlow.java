@@ -88,6 +88,7 @@ public class TeamGlow implements ClientModInitializer {
                     LAST_SEEN.put(other.getScoreboardName().toLowerCase(Locale.ROOT), other.blockPosition());
                 }
             }
+            Saved.tick(client);
             while (menuKey.consumeClick()) openScreen = true;
             // Opened a tick later so the closing chat box does not replace it.
             if (openScreen && client.player != null) {

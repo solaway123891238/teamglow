@@ -82,6 +82,19 @@ final class Ui {
       click(x, y - 1, 26, 14, action);
    }
 
+   int mark() {
+      return hits.size();
+   }
+
+   /** Trims the click areas added since mark() to the given height range. */
+   void clip(int from, int top, int bottom) {
+      for (int i = from; i < hits.size(); i++) {
+         Hit hit = hits.get(i);
+         int y1 = Math.max(hit.y(), top), y2 = Math.min(hit.y() + hit.h(), bottom);
+         hits.set(i, new Hit(hit.x(), y1, hit.w(), Math.max(0, y2 - y1), hit.action()));
+      }
+   }
+
    boolean press(double x, double y) {
       for (Hit hit : hits) {
          if (x >= hit.x() && x < hit.x() + hit.w() && y >= hit.y() && y < hit.y() + hit.h()) {
