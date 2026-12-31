@@ -48,8 +48,20 @@ final class Ui {
       return mx >= x && mx < x + w && my >= y && my < y + h;
    }
 
+   private static final String SMALL = "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ";
+
+   static String small(String s) {
+      StringBuilder out = new StringBuilder(s.length());
+      for (char c : s.toCharArray()) {
+         char l = Character.toLowerCase(c);
+         out.append(l >= 'a' && l <= 'z' ? SMALL.charAt(l - 'a') : c);
+      }
+      return out.toString();
+   }
+
+   /** Grey detail lines stay normal; everything else is small caps. */
    void text(String s, int x, int y, int color) {
-      g.text(font, s, x, y, color);
+      g.text(font, color == DIM ? s : small(s), x, y, color);
    }
 
    void click(int x, int y, int w, int h, Runnable action) {
@@ -59,14 +71,14 @@ final class Ui {
    void button(int x, int y, int w, String label, boolean active, Runnable action) {
       g.fill(x, y, x + w, y + 20, active ? PICKED : over(x, y, w, 20) ? HOVER : CARD);
       border(x, y, w, 20, BLUE);
-      g.centeredText(font, Component.literal(label.toUpperCase(java.util.Locale.ROOT)), x + w / 2, y + 6, active ? ON : TEXT);
+      g.centeredText(font, Component.literal(small(label)), x + w / 2, y + 6, active ? ON : TEXT);
       click(x, y, w, 20, action);
    }
 
    void toggle(int x, int y, boolean on, Runnable action) {
       g.fill(x, y - 1, x + 26, y + 13, on ? PICKED : CARD);
       border(x, y - 1, 26, 14, on ? BLUE : FRAME);
-      g.centeredText(font, Component.literal(on ? "ON" : "OFF"), x + 13, y + 2, on ? ON : DIM);
+      g.centeredText(font, Component.literal(small(on ? "on" : "off")), x + 13, y + 2, on ? ON : DIM);
       click(x, y - 1, 26, 14, action);
    }
 
