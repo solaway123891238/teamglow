@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "teamglow",
+  "version": "${version}",
+  "name": "TeamGlow",
+  "description": "Client-side glow for chosen players: /team glow <player> <color>",
+  "environment": "client",
+  "entrypoints": { "client": ["dev.teamglow.TeamGlow"] },
+  "mixins": ["teamglow.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.19.3",
+    "minecraft": "~26.2",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}

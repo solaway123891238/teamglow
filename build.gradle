@@ -1,0 +1,30 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+base { archivesName = 'teamglow' }
+
+if (System.getenv('GITHUB_REF_TYPE') == 'tag') {
+    version = System.getenv('GITHUB_REF_NAME').replaceFirst('^v', '')
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+}
+
+processResources {
+    def version = project.version
+    def repo = System.getenv('GITHUB_REPOSITORY') ?: ''
+    inputs.property "version", version
+    inputs.property "repo", repo
+    filesMatching(["fabric.mod.json", "teamglow-update.properties"]) { expand "version": version, "repo": repo }
+}
+
+tasks.withType(JavaCompile).configureEach { options.release = 25 }
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+}
