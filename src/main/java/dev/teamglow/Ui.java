@@ -51,8 +51,20 @@ final class Ui {
       return mx >= x && mx < x + w && my >= y && my < y + h;
    }
 
+   private static final String SMALL = "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ";
+
+   static String small(String s) {
+      StringBuilder out = new StringBuilder(s.length());
+      for (char c : s.toCharArray()) {
+         char l = Character.toLowerCase(c);
+         out.append(l >= 'a' && l <= 'z' ? SMALL.charAt(l - 'a') : c);
+      }
+      return out.toString();
+   }
+
+   /** Grey detail lines stay normal; everything else is small caps. */
    void text(String s, int x, int y, int color) {
-      g.text(font, s, x, y, color);
+      g.text(font, color == DIM ? s : small(s), x, y, color);
    }
 
    void click(int x, int y, int w, int h, Runnable action) {
@@ -62,7 +74,7 @@ final class Ui {
    void button(int x, int y, int w, String label, boolean active, Runnable action) {
       boolean hover = over(x, y, w, 20);
       box(x, y, w, 20, 6, active ? (hover ? 0xFFEB8A3D : ACCENT) : hover ? 0xFF554A63 : 0xFF3A3245);
-      g.centeredText(font, Component.literal(label), x + w / 2, y + 6, TEXT);
+      g.centeredText(font, Component.literal(small(label)), x + w / 2, y + 6, TEXT);
       click(x, y, w, 20, action);
    }
 
