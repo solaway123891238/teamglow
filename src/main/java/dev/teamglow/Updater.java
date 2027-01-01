@@ -132,6 +132,8 @@ public final class Updater {
       }
       status = "Downloading " + version + "...";
       Path staged = CONFIG.resolve(ID + "-update.jar");
+      // ofFile does not empty an existing file, so a longer leftover download would break the checksum.
+      Files.deleteIfExists(staged);
       HttpResponse<Path> file = http.send(get(asset.get("browser_download_url").getAsString()),
          HttpResponse.BodyHandlers.ofFile(staged));
       if (file.statusCode() != 200) {
