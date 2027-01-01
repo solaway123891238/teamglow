@@ -1,9 +1,8 @@
 package dev.teamglow;
 
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -22,69 +21,50 @@ public final class TitleButtons {
    private TitleButtons() {
    }
 
-   /** Returns the button to add, or null if there is nothing to add. Also keeps the icon row centered. */
+   /** Returns the button to add, or null. Also keeps the Solare buttons in a centered row under the menu. */
    public static Button create(Screen screen) {
       if (!(screen instanceof TitleScreen || screen instanceof PauseScreen)) return null;
-      if (button != null && screen.children().contains(button)) {
-         center(screen, button.getY());
-         return null;
+      Button added = null;
+      if (button == null || !screen.children().contains(button)) {
+         // The hidden tag lets the other Solare mods find this button and share one row.
+         button = Button.builder(Component.literal(" ").withStyle(s -> s.withInsertion("solare:1")),
+               b -> Minecraft.getInstance().gui.setScreen(new GlowScreen()))
+            .bounds(0, 0, 20, 20)
+            .tooltip(Tooltip.create(Component.literal("TeamGlow")))
+            .build();
+         added = button;
       }
-      // Rows made only of square buttons; the fullest one is the icon row.
-      Map<Integer, Integer> rows = new HashMap<>();
-      int bottom = screen.height / 4 + 108;
+      arrange(screen, added);
+      return added;
+   }
+
+   private static String tag(AbstractWidget w) {
+      String tag = w.getMessage().getStyle().getInsertion();
+      return tag != null && tag.startsWith("solare:") ? tag : null;
+   }
+
+   private static void arrange(Screen screen, AbstractWidget added) {
+      int center = screen.width / 2;
+      int bottom = screen.height / 4 + 48;
+      List<AbstractWidget> row = new ArrayList<>();
+      if (added != null) row.add(added);
       for (GuiEventListener child : screen.children()) {
-         if (child instanceof AbstractWidget w && w.visible) {
-            if (isSquare(w) && onlySquares(screen, w.getY())) rows.merge(w.getY(), 1, Integer::sum);
-            if (w.getWidth() >= 90) bottom = Math.max(bottom, w.getY() + w.getHeight());
+         if (!(child instanceof AbstractWidget w) || !w.visible) continue;
+         if (tag(w) != null) {
+            row.add(w);
+         } else if (Math.abs(w.getX() + w.getWidth() / 2 - center) <= 102 && w.getWidth() < 250
+               && w.getY() < screen.height - 40) {
+            // Only the middle column counts, so side panels from other mods are ignored.
+            bottom = Math.max(bottom, w.getY() + w.getHeight());
          }
       }
-      int y = bottom + 4, most = 0;
-      for (Map.Entry<Integer, Integer> row : rows.entrySet()) {
-         if (row.getValue() > most) {
-            most = row.getValue();
-            y = row.getKey();
-         }
-      }
-      int x = screen.width / 2 - 10;
-      for (AbstractWidget w : squares(screen, y)) x = Math.max(x, w.getX() + 24);
-      button = Button.builder(Component.empty(), b -> Minecraft.getInstance().gui.setScreen(new GlowScreen()))
-         .bounds(x, y, 20, 20)
-         .tooltip(Tooltip.create(Component.literal("TeamGlow")))
-         .build();
-      return button;
-   }
-
-   private static boolean isSquare(AbstractWidget w) {
-      return w.getWidth() == 20 && w.getHeight() == 20;
-   }
-
-   private static boolean onlySquares(Screen screen, int y) {
-      for (GuiEventListener child : screen.children()) {
-         if (child instanceof AbstractWidget w && w.visible && !isSquare(w)
-               && w.getY() < y + 20 && w.getY() + w.getHeight() > y) return false;
-      }
-      return true;
-   }
-
-   private static List<AbstractWidget> squares(Screen screen, int y) {
-      List<AbstractWidget> out = new ArrayList<>();
-      for (GuiEventListener child : screen.children()) {
-         if (child instanceof AbstractWidget w && w.visible && isSquare(w) && w.getY() == y) out.add(w);
-      }
-      return out;
-   }
-
-   private static void center(Screen screen, int y) {
-      List<AbstractWidget> row = squares(screen, y);
-      if (row.isEmpty()) return;
-      int min = Integer.MAX_VALUE, max = Integer.MIN_VALUE;
+      row.sort(Comparator.comparing(w -> tag(w)));
+      int x = center - (row.size() * 24 - 4) / 2;
+      int y = Math.min(bottom + 4, screen.height - 24);
       for (AbstractWidget w : row) {
-         min = Math.min(min, w.getX());
-         max = Math.max(max, w.getX() + 20);
-      }
-      int shift = (screen.width - (max - min)) / 2 - min;
-      if (shift != 0) {
-         for (AbstractWidget w : row) w.setX(w.getX() + shift);
+         w.setX(x);
+         w.setY(y);
+         x += 24;
       }
    }
 

@@ -8,9 +8,9 @@ import net.minecraft.network.chat.Component;
 
 /** Rounded, flat widgets drawn by hand. Click areas are rebuilt every frame. */
 final class Ui {
-   static final int BG = 0xD815171C, CARD = 0xC01B1C21, HOVER = 0xE0272A33;
-   static final int ACCENT = 0xFF4A6BC0, ON = 0xFF86A8F0, OFF = 0xFF454850, TEXT = 0xFFF0F1F5, DIM = 0xFF9A9DA8;
-   private static final int FRAME = 0xFF3A3D45, LINE = 0xFF2C2E35, BLUE = 0xFF38508C, PICKED = 0xC0223054;
+   static final int BG = 0xF21E1A24, CARD = 0xFF2B2533, HOVER = 0xFF3A3245;
+   static final int ACCENT = 0xFFD9772B, ON = 0xFFFFB866, OFF = 0xFF4A4452, TEXT = 0xFFF7F1EA, DIM = 0xFFAFA4B3;
+   private static final int PICKED = 0xFF4A3524;
 
    private record Hit(int x, int y, int w, int h, Runnable action) {}
    private final List<Hit> hits = new ArrayList<>();
@@ -26,42 +26,33 @@ final class Ui {
       my = mouseY;
    }
 
-   /** Flat square box; panels and cards get a thin border. */
+   /** Solid rounded box. The main panel gets an orange stripe along the top. */
    void round(int x, int y, int w, int h, int color) {
-      int edge = color == BG ? FRAME : color == CARD ? LINE : color == HOVER || color == ACCENT ? BLUE : 0;
-      g.fill(x, y, x + w, y + h, color == ACCENT ? PICKED : color);
-      if (edge != 0) border(x, y, w, h, edge);
+      box(x, y, w, h, color == BG ? 6 : 4, color == ACCENT ? PICKED : color);
+      if (color == BG) g.fill(x + 6, y, x + w - 6, y + 2, ACCENT);
    }
 
-   private void border(int x, int y, int w, int h, int color) {
-      g.fill(x, y, x + w, y + 1, color);
-      g.fill(x, y + h - 1, x + w, y + h, color);
-      g.fill(x, y + 1, x + 1, y + h - 1, color);
-      g.fill(x + w - 1, y + 1, x + w, y + h - 1, color);
+   private void box(int x, int y, int w, int h, int r, int color) {
+      r = Math.min(r, Math.min(w, h) / 2);
+      for (int i = 0; i < r; i++) {
+         double d = r - i - 0.5;
+         int inset = r - (int) Math.round(Math.sqrt(r * r - d * d));
+         g.fill(x + inset, y + i, x + w - inset, y + i + 1, color);
+         g.fill(x + inset, y + h - 1 - i, x + w - inset, y + h - i, color);
+      }
+      g.fill(x, y + r, x + w, y + h - r, color);
    }
 
    void divider(int x, int y, int w) {
-      g.fill(x, y, x + w, y + 1, LINE);
+      g.fill(x, y, x + w, y + 1, OFF);
    }
 
    boolean over(int x, int y, int w, int h) {
       return mx >= x && mx < x + w && my >= y && my < y + h;
    }
 
-   private static final String SMALL = "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ";
-
-   static String small(String s) {
-      StringBuilder out = new StringBuilder(s.length());
-      for (char c : s.toCharArray()) {
-         char l = Character.toLowerCase(c);
-         out.append(l >= 'a' && l <= 'z' ? SMALL.charAt(l - 'a') : c);
-      }
-      return out.toString();
-   }
-
-   /** Grey detail lines stay normal; everything else is small caps. */
    void text(String s, int x, int y, int color) {
-      g.text(font, color == DIM ? s : small(s), x, y, color);
+      g.text(font, s, x, y, color);
    }
 
    void click(int x, int y, int w, int h, Runnable action) {
@@ -69,16 +60,16 @@ final class Ui {
    }
 
    void button(int x, int y, int w, String label, boolean active, Runnable action) {
-      g.fill(x, y, x + w, y + 20, active ? PICKED : over(x, y, w, 20) ? HOVER : CARD);
-      border(x, y, w, 20, BLUE);
-      g.centeredText(font, Component.literal(small(label)), x + w / 2, y + 6, active ? ON : TEXT);
+      boolean hover = over(x, y, w, 20);
+      box(x, y, w, 20, 6, active ? (hover ? 0xFFEB8A3D : ACCENT) : hover ? 0xFF554A63 : 0xFF3A3245);
+      g.centeredText(font, Component.literal(label), x + w / 2, y + 6, TEXT);
       click(x, y, w, 20, action);
    }
 
+   /** A sliding switch. */
    void toggle(int x, int y, boolean on, Runnable action) {
-      g.fill(x, y - 1, x + 26, y + 13, on ? PICKED : CARD);
-      border(x, y - 1, 26, 14, on ? BLUE : FRAME);
-      g.centeredText(font, Component.literal(small(on ? "on" : "off")), x + 13, y + 2, on ? ON : DIM);
+      box(x, y, 26, 12, 6, on ? ACCENT : OFF);
+      box(x + (on ? 16 : 2), y + 2, 8, 8, 4, TEXT);
       click(x, y - 1, 26, 14, action);
    }
 

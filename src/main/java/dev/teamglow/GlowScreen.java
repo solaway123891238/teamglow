@@ -143,7 +143,7 @@ public class GlowScreen extends Screen {
          int thumb = Math.max(16, h * h / total);
          int at = 78 + (int) ((long) (h - thumb) * scroll / (total - h));
          g.fill(left + w - 6, 78, left + w, 78 + h, 0x80000000);
-         g.fill(left + w - 6, at, left + w, at + thumb, 0xFF4A6BC0);
+         g.fill(left + w - 6, at, left + w, at + thumb, Ui.ACCENT);
       }
    }
 
